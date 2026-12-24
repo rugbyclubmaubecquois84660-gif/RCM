@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="fr"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Dons sponsors RC Maubecquois</title>
+<meta name="claude:search" content="Application pour la commission sponsors d’un club de rugby : saisir un don, le garder dans une liste partagée et l’exporter en fichier Excel.">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Condensed:wght@700&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#f5f7f6;--card:#fff;--ink:#13233a;--line:#c3cdc8;--go:#0d6b47;--warn:#a4341c;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px);color-scheme:light}
+@media(prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#101a22;--card:#18242e;--ink:#eaf1ee;--line:#3a4a55;--go:#3fae7f;--warn:#ff9078;color-scheme:dark}}
+:root[data-theme=dark]{--bg:#101a22;--card:#18242e;--ink:#eaf1ee;--line:#3a4a55;--go:#3fae7f;--warn:#ff9078;color-scheme:dark}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 Barlow,system-ui,sans-serif}
+main{max-width:640px;margin:auto;padding:16px}
+h1{font:700 2rem/1.05 'Barlow Condensed',sans-serif;border-bottom:8px solid var(--go);padding-bottom:10px}
+h2,summary{font:700 1.35rem 'Barlow Condensed',sans-serif}summary{cursor:pointer;margin:12px 0}
+label{display:block;margin:10px 0;font-weight:600}
+input,select{display:block;width:100%;margin-top:4px;padding:10px;font:inherit;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:4px}
+button{font:600 1rem Barlow,sans-serif;padding:12px 18px;border:0;border-radius:4px;background:var(--go);color:#fff;cursor:pointer}
+#stop{display:none;border-left:5px solid var(--warn);padding:4px 12px;color:var(--warn)}
+li{display:flex;justify-content:space-between;gap:8px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}ul{padding:0}li button{padding:6px 12px}
+</style></head><body><main><h1>Dons sponsors<br>Rugby Club Maubecquois</h1>
+<form id="don">
+<label>Nom<input name="nom" required></label>
+<label>Adresse<input name="adr" required></label>
+<label>Code postal<input name="cp" inputmode="numeric" pattern="[0-9]{5}" title="5 chiffres" required></label>
+<label>Commune<input name="ville" required></label>
+<label>Montant en euros<input name="montant" type="number" min="1" step="0.01" required></label>
+<label>Date du versement<input name="date" type="date" required></label>
+<label>Mode de versement<select name="mode"><option>Virement, prélèvement ou carte</option><option>Chèque</option><option>Espèces</option></select></label>
+<button id="ok">Enregistrer</button>
+</form><p id="etat" role="status">Chargement…</p>
+<h2>Dons enregistrés</h2><button id="xl" hidden>Télécharger le fichier Excel</button><ul id="liste"></ul></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script>
+const $=s=>document.querySelector(s),don=$('#don'),dire=t=>$('#etat').textContent=t;let db,dl,dons=[];
+const jour=d=>d.split('-').reverse().join('/');
+don.onsubmit=async e=>{e.preventDefault();if(!db){dire('Enregistrement indisponible : connectez-vous à Claude.');return}
+ const r=Object.fromEntries(new FormData(don));$('#ok').disabled=true;
+ try{await db.doc('dons/'+Date.now()+'-'+Math.random().toString(36).slice(2,7)).set(r);don.reset();dire('Don enregistré.')}
+ catch(x){dire('Le don n’a pas été enregistré. Vérifiez vos droits d’accès, puis réessayez.')}
+ $('#ok').disabled=false};
+$('#xl').onclick=async()=>{try{
+ const wb=XLSX.utils.book_new(),ws=XLSX.utils.aoa_to_sheet([['Nom','Adresse','Code postal','Commune','Montant (€)','Date du versement','Mode de versement'],...dons.map(r=>[r.nom,r.adr,r.cp,r.ville,+r.montant,jour(r.date),r.mode])]);
+ ws['!cols']=[25,35,12,20,12,18,30].map(wch=>({wch}));XLSX.utils.book_append_sheet(wb,ws,'Dons');
+ await dl.save({filename:'dons_sponsors.xlsx',data:new Blob([XLSX.write(wb,{type:'array',bookType:'xlsx'})])})}
+ catch(x){dire('Le fichier n’a pas été téléchargé. Réessayez.')}};
+(async()=>{if(window.claude){db=await claude.use('db');dl=await claude.use('downloads')}
+ if(!db){dire('Enregistrement indisponible dans cette vue.');return}
+ db.collection('dons').onSnapshot(q=>{dons=q.docs.map(d=>d.data()).sort((a,b)=>String(a.date).localeCompare(String(b.date)));
+  const ul=$('#liste');ul.textContent='';for(const r of dons){const li=document.createElement('li');li.textContent=jour(String(r.date))+', '+r.nom+', '+r.montant+' €';ul.append(li)}
+  $('#xl').hidden=!dl||!dons.length});dire('')})();
+</script></body></html>
